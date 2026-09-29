@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String             @id @default(cuid())
+  email        String             @unique
+  name         String
+  accounts     Account[]
+  transactions Transaction[]
+  rules        CategoryRule[]
+  budgets      Budget[]
+  snapshots    NetWorthSnapshot[]
+  createdAt    DateTime           @default(now())
+}
+
+model Account {
+  id           String        @id @default(cuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  institution  String
+  currency     String        @default("USD")
+  transactions Transaction[]
+
+  @@index([userId])
+}
+
+model Transaction {
+  id             String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId       String
+  account         Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  postedAt        DateTime
+  description     String
+  normalizedName  String
+  amountCents     Int
+  category        String?
+  sourceFingerprint String
+  raw             Json
+  createdAt       DateTime @default(now())
+
+  @@unique([userId, sourceFingerprint])
+  @@index([userId, postedAt])
+  @@index([userId, category])
+}
+
+model CategoryRule {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pattern     String
+  category    String
+  priority    Int      @default(100)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, priority])
+}
+
+model Budget {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    String
+  month       String
+  limitCents  Int
+
+  @@unique([userId, category, month])
+}
+
+model NetWorthSnapshot {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  capturedOn  String
+  assetsCents Int
+  debtsCents  Int
+  notes       String?
+
+  @@unique([userId, capturedOn])
+}
